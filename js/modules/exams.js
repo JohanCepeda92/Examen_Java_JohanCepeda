@@ -6,6 +6,7 @@ import {
     getExams,
     saveExams
 } from "../utils/storage.js";
+import { duplicateExam } from "./advanced-features.js";
 
 
 // ==========================================
@@ -35,6 +36,12 @@ const submitButton = document.getElementById("submit-exam");
 const cancelButton = document.getElementById("cancel-exam-edit");
 
 const examsMessage = document.getElementById("exams-message");
+const statusInput = document.getElementById("exam-status");
+const openInput = document.getElementById("exam-open");
+const closeInput = document.getElementById("exam-close");
+const attemptsInput = document.getElementById("exam-max-attempts");
+const shuffleQuestionsInput = document.getElementById("exam-shuffle-questions");
+const shuffleAnswersInput = document.getElementById("exam-shuffle-answers");
 
 
 // ==========================================
@@ -59,6 +66,12 @@ function resetForm() {
     examForm.reset();
 
     examIdInput.value = "";
+    if (statusInput) statusInput.value = "draft";
+    if (openInput) openInput.value = "";
+    if (closeInput) closeInput.value = "";
+    if (attemptsInput) attemptsInput.value = "";
+    if (shuffleQuestionsInput) shuffleQuestionsInput.checked = false;
+    if (shuffleAnswersInput) shuffleAnswersInput.checked = false;
 
     formTitle.textContent = "Crear examen";
 
@@ -85,7 +98,7 @@ function renderExams() {
 
         const cell = document.createElement("td");
 
-        cell.colSpan = 6;
+        cell.colSpan = 7;
 
         cell.className = "empty-exams";
 
@@ -113,6 +126,8 @@ function renderExams() {
 
             `${exam.passingPercentage}%`,
 
+            exam.status ?? "published",
+
             exam.description
 
         ];
@@ -131,6 +146,13 @@ function renderExams() {
         // BOTONES DE ACCIONES
 
         const actionsCell = document.createElement("td");
+
+        const duplicateButton = document.createElement("button");
+        duplicateButton.type = "button";
+        duplicateButton.textContent = "Duplicar";
+        duplicateButton.className = "action-button";
+        duplicateButton.dataset.action = "duplicate";
+        duplicateButton.dataset.examId = String(exam.id);
 
 
         // Editar
@@ -180,6 +202,7 @@ function renderExams() {
         // Agregar botones a la celda
         actionsCell.append(
             editButton,
+            duplicateButton,
             questionsButton,
             deleteButton
         );
@@ -228,6 +251,9 @@ function validateExam(examData, exams) {
 
     }
 
+    if (examData.availableFrom && examData.availableUntil && new Date(examData.availableFrom) >= new Date(examData.availableUntil)) return "La fecha de cierre debe ser posterior a la apertura.";
+    if (examData.maxAttempts !== null && (!Number.isInteger(examData.maxAttempts) || examData.maxAttempts < 1)) return "Los intentos máximos deben ser un entero positivo.";
+
     return null;
 
 }
@@ -254,6 +280,8 @@ function handleExamSubmit(event) {
 
     const examData = {
 
+        ...(editingExam || {}),
+
         id: currentId || crypto.randomUUID(),
 
         code: examCodeInput.value.trim().toUpperCase(),
@@ -267,7 +295,14 @@ function handleExamSubmit(event) {
         description: examDescriptionInput.value.trim(),
 
         // Conservar preguntas al editar
-        questions: editingExam ? editingExam.questions || [] : []
+        questions: editingExam ? editingExam.questions || [] : [],
+        status: statusInput?.value || editingExam?.status || "draft",
+        availableFrom: openInput?.value ? new Date(openInput.value).toISOString() : null,
+        availableUntil: closeInput?.value ? new Date(closeInput.value).toISOString() : null,
+        maxAttempts: attemptsInput?.value ? Number(attemptsInput.value) : null,
+        shuffleQuestions: Boolean(shuffleQuestionsInput?.checked),
+        shuffleAnswers: Boolean(shuffleAnswersInput?.checked),
+        createdAt: editingExam?.createdAt || new Date().toISOString()
 
     };
 
@@ -386,6 +421,12 @@ function editExam(id) {
     examPassingInput.value = exam.passingPercentage;
 
     examDescriptionInput.value = exam.description;
+    if (statusInput) statusInput.value = exam.status ?? "published";
+    if (openInput) openInput.value = exam.availableFrom ? new Date(exam.availableFrom).toISOString().slice(0, 16) : "";
+    if (closeInput) closeInput.value = exam.availableUntil ? new Date(exam.availableUntil).toISOString().slice(0, 16) : "";
+    if (attemptsInput) attemptsInput.value = exam.maxAttempts ?? "";
+    if (shuffleQuestionsInput) shuffleQuestionsInput.checked = Boolean(exam.shuffleQuestions);
+    if (shuffleAnswersInput) shuffleAnswersInput.checked = Boolean(exam.shuffleAnswers);
 
 
     formTitle.textContent = "Actualizar examen";
@@ -475,6 +516,16 @@ function handleTableActions(event) {
     const action = button.dataset.action;
 
     const examId = button.dataset.examId;
+
+    if (action === "duplicate") {
+        try {
+            const copy = duplicateExam(examId);
+            renderExams();
+            showMessage(`Examen duplicado como ${copy.code}.`, "success");
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    }
 
 
     if (action === "edit") {

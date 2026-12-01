@@ -6,6 +6,7 @@ import {
     getExams,
     saveExams
 } from "../utils/storage.js";
+import { addBankQuestionToExam, deleteBankQuestion, getQuestionBank, saveExamQuestionToBank, searchQuestionBank, updateBankQuestion } from "./advanced-features.js";
 
 
 // ==========================================
@@ -31,6 +32,12 @@ const formTitle = document.getElementById("question-form-title");
 const submitButton = document.getElementById("submit-question");
 
 const cancelButton = document.getElementById("cancel-question-edit");
+const typeInput = document.getElementById("question-type");
+const subjectInput = document.getElementById("question-subject");
+const topicInput = document.getElementById("question-topic");
+const difficultyInput = document.getElementById("question-difficulty");
+const bankList = document.getElementById("question-bank-list");
+let editingBankId = null;
 
 
 // ==========================================
@@ -72,7 +79,8 @@ function createAnswerRow(answer = {}) {
     // Selector de respuesta correcta
     const radio = document.createElement("input");
 
-    radio.type = "radio";
+    const type = typeInput?.value || "single-choice";
+    radio.type = type === "multiple-select" ? "checkbox" : "radio";
 
     radio.name = "correct-answer";
 
@@ -93,6 +101,7 @@ function createAnswerRow(answer = {}) {
     input.placeholder = "Escribe una posible respuesta...";
 
     input.value = answer.text || "";
+    input.readOnly = type === "true-false";
 
     input.required = true;
 
@@ -136,13 +145,18 @@ function resetQuestionForm() {
     questionForm.reset();
 
     questionIdInput.value = "";
+    editingBankId = null;
+    typeInput.value = "single-choice";
+    subjectInput.value = "General";
+    topicInput.value = "";
+    difficultyInput.value = "medium";
 
     answersContainer.replaceChildren();
 
     // Toda pregunta debe tener al menos dos respuestas
     createAnswerRow();
 
-    createAnswerRow();
+    updateTypeControls();
 
     formTitle.textContent = "Crear pregunta";
 
@@ -150,6 +164,49 @@ function resetQuestionForm() {
 
     cancelButton.hidden = true;
 
+}
+
+function updateTypeControls() {
+    const type = typeInput.value;
+    const answersSection = document.querySelector(".answers-section");
+    const indicator = document.querySelector(".correct-indicator");
+    answersSection.hidden = type === "short-answer";
+    if (indicator) indicator.textContent = type === "multiple-select" ? "Marca todas las correctas" : "Marca una correcta";
+    answersContainer.replaceChildren();
+    if (type === "true-false") {
+        createAnswerRow({ text: "Verdadero" });
+        createAnswerRow({ text: "Falso" });
+    } else if (type !== "short-answer") {
+        createAnswerRow(); createAnswerRow();
+    } else {
+        const input = document.createElement("input");
+        input.type = "text"; input.className = "expected-answer"; input.placeholder = "Respuesta esperada"; input.required = true;
+        answersContainer.appendChild(input);
+        const add = document.createElement("button"); add.type = "button"; add.className = "add-expected-answer"; add.textContent = "+ Otra respuesta válida";
+        answersContainer.appendChild(add);
+    }
+    addAnswerButton.hidden = type === "true-false" || type === "short-answer";
+}
+
+function renderQuestionBank() {
+    if (!bankList) return;
+    const list = searchQuestionBank({
+        search: document.getElementById("bank-search").value,
+        subject: document.getElementById("bank-subject-filter").value,
+        topic: document.getElementById("bank-topic-filter").value,
+        difficulty: document.getElementById("bank-difficulty-filter").value
+    });
+    bankList.replaceChildren();
+    if (!list.length) { const empty = document.createElement("p"); empty.textContent = "No hay preguntas que coincidan."; bankList.appendChild(empty); return; }
+    list.forEach(q => {
+        const card = document.createElement("article"); card.className = "question-card";
+        const title = document.createElement("h3"); title.textContent = q.text;
+        const meta = document.createElement("p"); meta.textContent = `${q.subject || "General"} · ${q.topic || "Sin tema"} · ${q.difficulty || "medium"} · ${q.type || "single-choice"}`;
+        const reuse = document.createElement("button"); reuse.type = "button"; reuse.textContent = "Usar en este examen"; reuse.dataset.bankAction = "reuse"; reuse.dataset.id = q.id;
+        const edit = document.createElement("button"); edit.type = "button"; edit.textContent = "Editar"; edit.dataset.bankAction = "edit"; edit.dataset.id = q.id;
+        const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Eliminar"; remove.dataset.bankAction = "delete"; remove.dataset.id = q.id;
+        card.append(title, meta, reuse, edit, remove); bankList.appendChild(card);
+    });
 }
 
 
@@ -280,7 +337,15 @@ function renderQuestions() {
         answersList.className = "question-answers";
 
 
-        question.answers.forEach(answer => {
+        if (question.type === "short-answer") {
+            (question.expectedAnswers || []).forEach(value => {
+                const answerElement = document.createElement("div");
+                answerElement.className = "question-answer correct";
+                answerElement.textContent = `Respuesta válida: ${value}`;
+                answersList.appendChild(answerElement);
+            });
+        }
+        (question.answers || []).forEach(answer => {
 
             const answerElement = document.createElement("div");
 
@@ -329,7 +394,9 @@ function renderQuestions() {
         deleteButton.dataset.questionId = String(question.id);
 
 
-        actions.append(editButton, deleteButton);
+        const bankButton = document.createElement("button");
+        bankButton.type = "button"; bankButton.className = "action-button"; bankButton.textContent = "Guardar en banco"; bankButton.dataset.action = "bank"; bankButton.dataset.questionId = String(question.id);
+        actions.append(editButton, bankButton, deleteButton);
 
         card.append(header, answersList, actions);
 
@@ -372,11 +439,12 @@ function handleQuestionSubmit(event) {
     const questionText = questionTextInput.value.trim();
 
 
+    const type = typeInput.value;
     // Obtener respuestas
     const answerRows = [...answersContainer.querySelectorAll(".answer-item")];
 
 
-    if (answerRows.length < 2) {
+    if (type !== "short-answer" && answerRows.length < 2) {
 
         showMessage(
             "Cada pregunta debe tener al menos dos respuestas.",
@@ -403,18 +471,18 @@ function handleQuestionSubmit(event) {
 
         return {
 
-            id: row.querySelector('input[type="radio"]').value,
+            id: row.querySelector('input[type="radio"], input[type="checkbox"]').value,
 
             text: row.querySelector(".answer-text").value.trim(),
 
-            correct: row.querySelector('input[type="radio"]').checked
+            correct: row.querySelector('input[type="radio"], input[type="checkbox"]').checked
 
         };
 
     });
 
 
-    if (answers.some(answer => !answer.text)) {
+    if (type !== "short-answer" && answers.some(answer => !answer.text)) {
 
         showMessage(
             "Todas las respuestas deben tener una descripción.",
@@ -428,9 +496,7 @@ function handleQuestionSubmit(event) {
 
     // Verificar que exista exactamente una respuesta correcta
     const correctAnswers = answers.filter(answer => answer.correct);
-
-
-    if (correctAnswers.length !== 1) {
+    if ((type === "single-choice" || type === "true-false") && correctAnswers.length !== 1) {
 
         showMessage(
             "Debes marcar una única respuesta como correcta.",
@@ -442,15 +508,29 @@ function handleQuestionSubmit(event) {
     }
 
 
+    let expectedAnswers = [];
+    if (type === "short-answer") {
+        expectedAnswers = [...answersContainer.querySelectorAll(".expected-answer")].map(input => input.value.trim()).filter(Boolean);
+        if (!expectedAnswers.length) { showMessage("Agrega al menos una respuesta esperada.", "error"); return; }
+    }
+    if (type === "multiple-select" && !correctAnswers.length) { showMessage("Marca al menos una respuesta correcta.", "error"); return; }
     const questionData = {
-
-        id: currentId || crypto.randomUUID(),
-
-        text: questionText,
-
-        answers
-
+        id: currentId || crypto.randomUUID(), text: questionText, type,
+        subject: subjectInput.value.trim() || "General", topic: topicInput.value.trim(), difficulty: difficultyInput.value,
+        answers: type === "short-answer" ? [] : answers,
+        expectedAnswers
     };
+
+    if (editingBankId) {
+        try {
+            updateBankQuestion(editingBankId, questionData);
+            editingBankId = null;
+            renderQuestionBank();
+            resetQuestionForm();
+            showMessage("Pregunta del banco actualizada.", "success");
+        } catch (error) { showMessage(error.message, "error"); }
+        return;
+    }
 
 
     if (!Array.isArray(exam.questions)) {
@@ -488,6 +568,7 @@ function handleQuestionSubmit(event) {
         );
 
     }
+
 
 
     try {
@@ -539,12 +620,25 @@ function editQuestion(id) {
     questionIdInput.value = question.id;
 
     questionTextInput.value = question.text;
+    typeInput.value = question.type || "single-choice";
+    subjectInput.value = question.subject || "General";
+    topicInput.value = question.topic || "";
+    difficultyInput.value = question.difficulty || "medium";
+    updateTypeControls();
 
 
     // Cargar respuestas existentes
     answersContainer.replaceChildren();
 
-    question.answers.forEach(answer => {
+    if (question.type === "short-answer") {
+        answersContainer.replaceChildren();
+        (question.expectedAnswers || []).forEach(value => {
+            const input = document.createElement("input"); input.type = "text"; input.className = "expected-answer"; input.value = value; input.required = true; answersContainer.appendChild(input);
+        });
+        if (!question.expectedAnswers?.length) updateTypeControls();
+        else { const add = document.createElement("button"); add.type = "button"; add.className = "add-expected-answer"; add.textContent = "+ Otra respuesta válida"; answersContainer.appendChild(add); }
+    }
+    (question.answers || []).forEach(answer => {
 
         createAnswerRow(answer);
 
@@ -667,6 +761,11 @@ function handleQuestionActions(event) {
 
     }
 
+    if (action === "bank") {
+        try { saveExamQuestionToBank(examId, questionId); renderQuestionBank(); showMessage("Pregunta guardada en el banco.", "success"); }
+        catch (error) { showMessage(error.message, "error"); }
+    }
+
 }
 
 
@@ -700,6 +799,29 @@ export function initializeQuestionsModule() {
     questionForm.addEventListener("submit", handleQuestionSubmit);
 
     questionsList.addEventListener("click", handleQuestionActions);
+    typeInput.addEventListener("change", updateTypeControls);
+    ["bank-search", "bank-subject-filter", "bank-topic-filter", "bank-difficulty-filter"].forEach(id => {
+        const input = document.getElementById(id); input.addEventListener("input", renderQuestionBank); input.addEventListener("change", renderQuestionBank);
+    });
+    renderQuestionBank();
+    bankList.addEventListener("click", event => {
+        const button = event.target.closest("button[data-bank-action]"); if (!button) return;
+        const id = button.dataset.id;
+        try {
+            if (button.dataset.bankAction === "reuse") { addBankQuestionToExam(id, examId); const exams = getExams(); selectedExam = exams.find(x => String(x.id) === String(examId)); renderQuestions(); showMessage("Pregunta agregada al examen.", "success"); }
+            if (button.dataset.bankAction === "delete" && confirm("¿Eliminar esta pregunta del banco?")) { deleteBankQuestion(id); renderQuestionBank(); }
+            if (button.dataset.bankAction === "edit") {
+                const q = getQuestionBank().find(item => String(item.id) === String(id)); if (!q) return;
+                editingBankId = q.id; questionIdInput.value = ""; questionTextInput.value = q.text; typeInput.value = q.type || "single-choice"; subjectInput.value = q.subject || "General"; topicInput.value = q.topic || ""; difficultyInput.value = q.difficulty || "medium"; updateTypeControls();
+                if (q.type === "short-answer") { answersContainer.replaceChildren(); (q.expectedAnswers || []).forEach(v => { const i=document.createElement("input"); i.type="text"; i.className="expected-answer"; i.value=v; answersContainer.appendChild(i); }); const b=document.createElement("button"); b.type="button"; b.className="add-expected-answer"; b.textContent="+ Otra respuesta válida"; answersContainer.appendChild(b); }
+                else { answersContainer.replaceChildren(); (q.answers || []).forEach(a => createAnswerRow(a)); }
+                formTitle.textContent = "Editar pregunta del banco"; submitButton.textContent = "Guardar cambios";
+            }
+        } catch (error) { showMessage(error.message, "error"); }
+    });
+    answersContainer.addEventListener("click", event => {
+        if (event.target.classList.contains("add-expected-answer")) { const i=document.createElement("input"); i.type="text"; i.className="expected-answer"; i.placeholder="Otra respuesta válida"; answersContainer.insertBefore(i, event.target); }
+    });
 
 
     // Eliminar respuestas sin permitir menos de dos

@@ -20,6 +20,14 @@
     border-radius: 14px;
 }
 
+.bank-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.bank-filters input, .bank-filters select, #question-type, #question-subject, #question-topic, #question-difficulty { padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; }
+#question-bank-list { display: grid; gap: 12px; }
+#question-bank-list .question-card { display: grid; gap: 8px; }
+#question-bank-list button, .add-expected-answer { width: fit-content; margin: 3px; padding: 8px 12px; border: 0; border-radius: 7px; background: #e2e8f0; cursor: pointer; }
+.answers-section[hidden] { display: none; }
+.expected-answer { display: block; width: 100%; margin: 8px 0; padding: 11px; border: 1px solid var(--border-color); border-radius: 8px; }
+
 .exam-label {
     display: block;
     color: #93C5FD;

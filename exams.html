@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 
 <head>
@@ -128,6 +128,15 @@
                         </div>
 
 
+                        <div class="form-group">
+                            <label for="exam-status">Estado</label>
+                            <select id="exam-status"><option value="draft">Borrador</option><option value="published">Publicado</option><option value="closed">Cerrado</option></select>
+                        </div>
+                        <div class="form-group"><label for="exam-max-attempts">Intentos máximos (vacío = ilimitados)</label><input type="number" id="exam-max-attempts" min="1" placeholder="Ilimitados"></div>
+                        <div class="form-group"><label for="exam-open">Apertura</label><input type="datetime-local" id="exam-open"></div>
+                        <div class="form-group"><label for="exam-close">Cierre</label><input type="datetime-local" id="exam-close"></div>
+                        <div class="form-group full-width exam-options"><label><input type="checkbox" id="exam-shuffle-questions"> Aleatorizar preguntas</label><label><input type="checkbox" id="exam-shuffle-answers"> Aleatorizar respuestas</label></div>
+
                         <!-- DESCRIPCIÓN -->
                         <div class="form-group full-width">
 
@@ -203,7 +212,7 @@
                                 <th>Título</th>
                                 <th>Tiempo</th>
                                 <th>Aprobación</th>
-                                <th>Descripción</th>
+                                <th>Estado</th><th>Descripción</th>
                                 <th>Acciones</th>
                             </tr>
 

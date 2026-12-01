@@ -9,6 +9,8 @@ import {
     getResults,
     saveResults
 } from "../utils/storage.js";
+import { getExamPublicationStatus, getStudentAttemptsRemaining, prepareRandomizedExam } from "./advanced-features.js";
+import { evaluateQuestion } from "./advanced-features.js";
 
 
 // ==========================================
@@ -90,6 +92,8 @@ function getAvailableExams() {
     const exams = getExams();
 
     return exams.filter(exam => {
+        if (exam.status && exam.status !== "published") return false;
+        if (!getExamPublicationStatus(exam.id).available) return false;
 
         if (!Array.isArray(exam.questions)) {
             return false;
@@ -102,6 +106,7 @@ function getAvailableExams() {
         // Comprobar que todas las preguntas estén completas
         return exam.questions.every(question => {
 
+            if (question.type === "short-answer") return Array.isArray(question.expectedAnswers) && question.expectedAnswers.length > 0;
             if (
                 !Array.isArray(question.answers) ||
                 question.answers.length < 2
@@ -113,7 +118,7 @@ function getAvailableExams() {
                 answer => answer.correct
             );
 
-            return correctAnswers.length === 1;
+            return question.type === "multiple-select" ? correctAnswers.length >= 1 : correctAnswers.length === 1;
 
         });
 
@@ -187,6 +192,12 @@ function selectExam(id) {
 
     }
 
+    const attemptStatus = getStudentAttemptsRemaining(selectedExam.id, student?.identification || "");
+    if (student && !attemptStatus.allowed) {
+        showMessage("Has alcanzado el máximo de intentos para este examen.", "error");
+        return;
+    }
+
 
     examCatalog.hidden = true;
 
@@ -238,7 +249,11 @@ function renderExamQuestions() {
         answersList.className = "student-answer-list";
 
 
-        question.answers.forEach(answer => {
+        if (question.type === "short-answer") {
+            const input = document.createElement("input"); input.type = "text"; input.className = "short-response"; input.name = `question-${question.id}`; input.autocomplete = "off";
+            const label = document.createElement("label"); label.className = "student-answer-option"; label.append(input); answersList.append(label);
+        }
+        (question.answers || []).forEach(answer => {
 
             const label = document.createElement("label");
 
@@ -247,7 +262,7 @@ function renderExamQuestions() {
 
             const radio = document.createElement("input");
 
-            radio.type = "radio";
+            radio.type = question.type === "multiple-select" ? "checkbox" : "radio";
 
             radio.name = `question-${question.id}`;
 
@@ -287,6 +302,25 @@ function startExam() {
 
     }
 
+
+    if (!getExamPublicationStatus(selectedExam.id).available) {
+        showMessage("Este examen no está disponible en este momento.", "error");
+        return;
+    }
+    const remaining = getStudentAttemptsRemaining(selectedExam.id, student.identification);
+    if (!remaining.allowed) {
+        showMessage("Has alcanzado el máximo de intentos para este examen.", "error");
+        return;
+    }
+    try {
+        selectedExam = prepareRandomizedExam(selectedExam.id, {
+            shuffleQuestions: Boolean(selectedExam.shuffleQuestions),
+            shuffleAnswers: Boolean(selectedExam.shuffleAnswers)
+        });
+    } catch (error) {
+        showMessage(error.message, "error");
+        return;
+    }
 
     examTitleDisplay.textContent = selectedExam.title;
 
@@ -399,63 +433,24 @@ function finishExam(timeExpired = false) {
     const totalQuestions = questions.length;
 
 
-    // Obtener respuestas seleccionadas
-    const selectedAnswers = new Map(
-
-        Array.from(
-
-            examQuestions.querySelectorAll(
-                'input[type="radio"]:checked'
-            )
-
-        ).map(input => [
-
-            input.name,
-
-            input.value
-
-        ])
-
-    );
-
-
-    let correctCount = 0;
-
-
-    // Comprobar respuestas
-    const answerDetails = questions.map(question => {
-
-        const selectedAnswerId = selectedAnswers.get(
-            `question-${question.id}`
-        );
-
-
-        const correctAnswer = question.answers.find(
-            answer => answer.correct
-        );
-
-
-        const isCorrect =
-            selectedAnswerId === String(correctAnswer.id);
-
-
-        if (isCorrect) {
-
-            correctCount++;
-
+    const responses = {};
+    questions.forEach(question => {
+        if (question.type === "short-answer") {
+            responses[String(question.id)] = examQuestions.querySelector(`.short-response[name="question-${CSS.escape(String(question.id))}"]`)?.value || "";
+        } else {
+            responses[String(question.id)] = Array.from(examQuestions.querySelectorAll(`input[name="question-${CSS.escape(String(question.id))}"]:checked`)).map(input => input.value);
+            if (question.type !== "multiple-select") responses[String(question.id)] = responses[String(question.id)][0] || "";
         }
-
-
-        return {
-
-            questionId: question.id,
-
-            selectedAnswerId: selectedAnswerId || null,
-
-            correct: isCorrect
-
-        };
-
+    });
+    const graded = questions.map(question => evaluateQuestion(question, responses[String(question.id)]));
+    const correctCount = graded.filter(item => item.correct).length;
+    const answerDetails = graded.map((item, index) => {
+        const question = questions[index];
+        const selectedIds = item.selectedAnswers || (item.selectedAnswerId ? [item.selectedAnswerId] : []);
+        const correctIds = item.correctAnswers || (item.correctAnswerId ? [item.correctAnswerId] : []);
+        const selectedTexts = (question.answers || []).filter(a => selectedIds.includes(String(a.id))).map(a => a.text);
+        const correctTexts = question.type === "short-answer" ? (question.expectedAnswers || []) : (question.answers || []).filter(a => a.correct).map(a => a.text);
+        return { ...item, questionId: question.id, questionText: question.text, selectedAnswerId: selectedIds[0] || null, selectedAnswerIds: selectedIds, selectedTexts, correctTexts };
     });
 
 
@@ -505,7 +500,8 @@ function finishExam(timeExpired = false) {
 
         completedAt,
 
-        answers: answerDetails
+        answers: answerDetails,
+        questionsSnapshot: questions.map(question => ({ ...question, answers: (question.answers || []).map(answer => ({ ...answer })) }))
 
     };
 

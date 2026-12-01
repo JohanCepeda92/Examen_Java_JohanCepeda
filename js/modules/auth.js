@@ -11,8 +11,8 @@ import {
 } from "../utils/storage.js";
 
 const ROLE_PERMISSIONS = {
-    Administrativo: ["dashboard", "manage-users", "manage-exams", "manage-questions"],
-    Docente: ["dashboard", "manage-exams", "manage-questions"]
+    Docente: ["dashboard", "manage-exams", "manage-questions", "view-results"],
+    Administrativo: ["dashboard", "manage-users", "manage-exams", "manage-questions", "view-results"]
 };
 
 export function hasPermission(user, permission) {

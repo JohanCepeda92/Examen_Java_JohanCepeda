@@ -6,6 +6,9 @@ import { initializeUsersModule } from "./modules/users.js";
 import { initializeExamsModule } from "./modules/exams.js";
 import { initializeQuestionsModule } from "./modules/questions.js";
 import { initializeExamResolver } from "./modules/exam-resolver.js";
+import {
+    initializeAdvancedResults
+} from "./modules/advanced-features.js";
 // ==========================================
 // ACME SCHOOL - APLICACIÓN PRINCIPAL
 // ==========================================
@@ -50,7 +53,13 @@ function initializeApp() {
 
     // PROTEGER DASHBOARD
 
-    if (["dashboard.html", "users.html", "exams.html", "questions.html"].includes(currentPage)) {
+    if ([
+        "dashboard.html",
+        "users.html",
+        "exams.html",
+        "questions.html",
+        "results.html"
+    ].includes(currentPage)) {
 
         const user = getCurrentUser();
 
@@ -66,6 +75,11 @@ function initializeApp() {
             window.location.replace("dashboard.html");
             return;
 
+        }
+
+        if (currentPage === "results.html" && !hasPermission(user, "view-results")) {
+            window.location.replace("dashboard.html");
+            return;
         }
 
         // Actualizar encabezado
@@ -114,6 +128,13 @@ function initializeApp() {
         if (currentPage === "questions.html") {
 
             initializeQuestionsModule();
+
+        }
+
+        // Inicializar módulo de resultados
+        if (currentPage === "results.html") {
+
+            initializeAdvancedResults();
 
         }
 

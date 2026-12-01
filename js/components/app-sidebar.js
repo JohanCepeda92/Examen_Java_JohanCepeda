@@ -41,6 +41,11 @@ class AppSidebar extends HTMLElement {
                         Gestión de exámenes
                     </a>
 
+                    <a href="results.html" class="nav-item">
+                        <span aria-hidden="true">▤</span>
+                        Resultados académicos
+                    </a>
+
                 </nav>
 
                 <div class="sidebar-bottom">

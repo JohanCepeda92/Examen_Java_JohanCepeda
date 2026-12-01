@@ -109,6 +109,20 @@
 
                     </div>
 
+                    <div class="form-group">
+                        <label for="question-type">Tipo de pregunta</label>
+                        <select id="question-type"><option value="single-choice">Selección única</option><option value="true-false">Verdadero o falso</option><option value="multiple-select">Selección múltiple</option><option value="short-answer">Respuesta corta</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="question-subject">Asignatura</label><input id="question-subject" type="text" value="General">
+                    </div>
+                    <div class="form-group">
+                        <label for="question-topic">Tema</label><input id="question-topic" type="text">
+                    </div>
+                    <div class="form-group">
+                        <label for="question-difficulty">Dificultad</label><select id="question-difficulty"><option value="easy">Baja</option><option value="medium" selected>Media</option><option value="hard">Alta</option></select>
+                    </div>
+
 
                     <!-- RESPUESTAS -->
                     <div class="answers-section">
@@ -177,6 +191,12 @@
 
                 </form>
 
+            </section>
+
+            <section class="questions-list-section" id="question-bank-section">
+                <div class="section-heading"><h2>Banco de preguntas</h2><p>Busca y reutiliza preguntas en este examen.</p></div>
+                <div class="bank-filters"><input id="bank-search" type="search" placeholder="Buscar enunciado"><input id="bank-subject-filter" placeholder="Asignatura"><input id="bank-topic-filter" placeholder="Tema"><select id="bank-difficulty-filter"><option value="">Todas las dificultades</option><option value="easy">Baja</option><option value="medium">Media</option><option value="hard">Alta</option></select></div>
+                <div id="question-bank-list"></div>
             </section>
 
 

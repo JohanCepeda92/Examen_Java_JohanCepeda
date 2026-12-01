@@ -1,0 +1,22 @@
+#acme-advanced-results { display: grid; gap: 18px; }
+.student-history-section { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--border-color); border-radius: 12px; background: white; }
+.student-history-section > input { max-width: 360px; padding: 11px; border: 1px solid var(--border-color); border-radius: 8px; }
+.student-history-section > button, .student-history-item button { width: fit-content; padding: 9px 12px; border: 0; border-radius: 8px; background: var(--primary-color); color: white; cursor: pointer; }
+.student-history-item { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border-color); }
+.answer-correct { color: #15803d; font-weight: 700; }
+.answer-incorrect { color: #b91c1c; font-weight: 700; }
+#acme-advanced-results > h1 { margin: 0; color: var(--text-color); }
+#acme-advanced-results > p { margin: 0; color: var(--text-secondary); }
+.advanced-filters, .advanced-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.advanced-filters input, .advanced-filters select { min-width: 155px; padding: 11px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: white; color: var(--text-color); }
+.advanced-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
+.advanced-stat-card { display: grid; gap: 8px; padding: 18px; border: 1px solid var(--border-color); border-radius: 12px; background: white; color: var(--text-secondary); }
+.advanced-stat-card strong { color: var(--primary-color); font-size: 24px; }
+.advanced-actions button, .advanced-table-container button, .advanced-result-dialog button { padding: 10px 14px; border: 0; border-radius: 8px; background: var(--primary-color); color: white; cursor: pointer; }
+.advanced-table-container { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; background: white; }
+.advanced-table-container table { width: 100%; border-collapse: collapse; }
+.advanced-table-container th, .advanced-table-container td { padding: 13px 15px; border-bottom: 1px solid var(--border-color); text-align: left; }
+.advanced-table-container th { background: #f8fafc; color: var(--text-secondary); }
+.advanced-result-dialog { width: min(680px, calc(100% - 32px)); max-height: 85vh; overflow: auto; border: 0; border-radius: 14px; padding: 24px; }
+.advanced-question-detail { padding: 12px 0; border-top: 1px solid var(--border-color); }
+@media (max-width: 600px) { .advanced-filters > * { flex: 1 1 100%; } .advanced-actions > button { flex: 1 1 100%; } }
